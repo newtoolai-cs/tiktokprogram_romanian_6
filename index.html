@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Primește Cadouri Live — 6 versiuni</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+
+    .slider {
+      display: flex;
+      width: 600%;
+      height: 100%;
+      transition: transform 0.4s cubic-bezier(.4,0,.2,1);
+    }
+
+    .slide {
+      width: calc(100% / 6);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 48px 32px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* canvas for falling coins — sits behind content */
+    .coin-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .slide-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      flex: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .illustration { width: 200px; height: 200px; flex-shrink: 0; }
+
+    .slide-text {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .slide-text h1 { font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.3px; }
+    .slide-text p  { font-size: 15px; line-height: 1.65; }
+    .slide-text p strong { font-weight: 700; }
+
+    .slide-bottom {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding-bottom: 8px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .btn-accept {
+      width: 100%;
+      padding: 18px;
+      border: none;
+      border-radius: 50px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      letter-spacing: .3px;
+      position: relative;
+      overflow: visible;
+    }
+    @keyframes pulse {
+      0%   { transform: scale(1);    box-shadow: 0 0 0 0 rgba(255,255,255,.6); }
+      50%  { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(255,255,255,0); }
+      100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+    }
+    .btn-accept { animation: pulse 1.6s ease-in-out infinite; }
+    .btn-accept:active { animation: none; transform: scale(.97); }
+
+    .dots { display: flex; gap: 8px; align-items: center; }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(0,0,0,.18);
+      transition: background .3s, transform .3s;
+      cursor: pointer;
+    }
+    .dot.active { transform: scale(1.35); }
+
+    /* confetti canvas — fullscreen overlay */
+    #confetti-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ══ THEMES ══ */
+    .slide-1 { background: #fde8f0; }
+    .slide-1 h1 { color: #7b1240; }
+    .slide-1 p  { color: #9d3060; }
+    .slide-1 .btn-accept { background: #e91e72; }
+    .slide-1 .dot.active { background: #e91e72; }
+
+    .slide-2 { background: #e8f0fe; }
+    .slide-2 h1 { color: #0d2b6b; }
+    .slide-2 p  { color: #2d5082; }
+    .slide-2 .btn-accept { background: #1a73e8; }
+    .slide-2 .dot.active { background: #1a73e8; }
+
+    .slide-3 { background: #e8f5e9; }
+    .slide-3 h1 { color: #1b4332; }
+    .slide-3 p  { color: #2d6a4f; }
+    .slide-3 .btn-accept { background: #2db55d; }
+    .slide-3 .dot.active { background: #2db55d; }
+
+    .slide-4 { background: #f3e8fd; }
+    .slide-4 h1 { color: #3b0764; }
+    .slide-4 p  { color: #6b21a8; }
+    .slide-4 .btn-accept { background: #8b5cf6; }
+    .slide-4 .dot.active { background: #8b5cf6; }
+
+    .slide-5 { background: #fff3e0; }
+    .slide-5 h1 { color: #7c2d12; }
+    .slide-5 p  { color: #9a3412; }
+    .slide-5 .btn-accept { background: #f97316; }
+    .slide-5 .dot.active { background: #f97316; }
+
+    .slide-6 { background: #1a1a2e; }
+    .slide-6 h1 { color: #e2e8f0; }
+    .slide-6 p  { color: #94a3b8; }
+    .slide-6 p strong { color: #e2e8f0; }
+    .slide-6 .btn-accept { background: #4f46e5; }
+    .slide-6 .dot { background: rgba(255,255,255,.25); }
+    .slide-6 .dot.active { background: #818cf8; }
+  </style>
+</head>
+<body>
+
+<!-- Confetti canvas (global overlay) -->
+<canvas id="confetti-canvas"></canvas>
+
+<div class="slider" id="slider">
+
+  <!-- ══ Slide template repeated 6x with different theme classes ══ -->
+
+  <!-- 01 · Roz -->
+  <div class="slide slide-1">
+    <canvas class="coin-canvas" data-color="#e91e72"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- gift box lid -->
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="white" stroke="#e9c0d0" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#e91e72"/>
+        <!-- bow -->
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#e91e72" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#b01155" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#e91e72" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#b01155" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#e91e72"/>
+        <circle cx="100" cy="95" r="5.5" fill="#b01155"/>
+        <!-- gift box body -->
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="white" stroke="#e9c0d0" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#e91e72" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#e91e72" opacity=".65"/>
+        <!-- coin slot at top of box (where coins come from) -->
+        <rect x="88" y="93" width="24" height="4" rx="2" fill="#b01155"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot active"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 · Albastru -->
+  <div class="slide slide-2">
+    <canvas class="coin-canvas" data-color="#1a73e8"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none">
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="white" stroke="#b3cff5" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#1a73e8"/>
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#1a73e8" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#0d47a1" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#1a73e8" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#0d47a1" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#1a73e8"/>
+        <circle cx="100" cy="95" r="5.5" fill="#0d47a1"/>
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="white" stroke="#b3cff5" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#1a73e8" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#1a73e8" opacity=".65"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot"></div><div class="dot active"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 · Verde -->
+  <div class="slide slide-3">
+    <canvas class="coin-canvas" data-color="#2db55d"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none">
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="white" stroke="#a7d7b8" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#2db55d"/>
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#2db55d" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#1b7a3e" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#2db55d" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#1b7a3e" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#2db55d"/>
+        <circle cx="100" cy="95" r="5.5" fill="#1b7a3e"/>
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="white" stroke="#a7d7b8" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#2db55d" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#2db55d" opacity=".65"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot active"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 · Mov -->
+  <div class="slide slide-4">
+    <canvas class="coin-canvas" data-color="#8b5cf6"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none">
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="white" stroke="#d8b4fe" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#8b5cf6"/>
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#8b5cf6" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#5b21b6" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#8b5cf6" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#5b21b6" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#8b5cf6"/>
+        <circle cx="100" cy="95" r="5.5" fill="#5b21b6"/>
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="white" stroke="#d8b4fe" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#8b5cf6" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#8b5cf6" opacity=".65"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot active"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 · Portocaliu -->
+  <div class="slide slide-5">
+    <canvas class="coin-canvas" data-color="#f97316"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none">
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="white" stroke="#fed7aa" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#f97316"/>
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#f97316" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#c2410c" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#f97316" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#c2410c" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#f97316"/>
+        <circle cx="100" cy="95" r="5.5" fill="#c2410c"/>
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="white" stroke="#fed7aa" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#f97316" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#f97316" opacity=".65"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot active"></div><div class="dot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 06 · Întunecat -->
+  <div class="slide slide-6">
+    <canvas class="coin-canvas" data-color="#818cf8"></canvas>
+    <div class="slide-top">
+      <svg class="illustration" viewBox="0 0 200 200" fill="none">
+        <rect x="30" y="95" width="140" height="20" rx="6" fill="#2d3748" stroke="#4a5568" stroke-width="1.5"/>
+        <rect x="88" y="95" width="24" height="20" rx="3" fill="#818cf8"/>
+        <ellipse cx="82" cy="95" rx="18" ry="11" fill="#818cf8" transform="rotate(-22 82 95)"/>
+        <ellipse cx="82" cy="95" rx="11" ry="7"  fill="#4f46e5" transform="rotate(-22 82 95)"/>
+        <ellipse cx="118" cy="95" rx="18" ry="11" fill="#818cf8" transform="rotate(22 118 95)"/>
+        <ellipse cx="118" cy="95" rx="11" ry="7"  fill="#4f46e5" transform="rotate(22 118 95)"/>
+        <circle cx="100" cy="95" r="9" fill="#818cf8"/>
+        <circle cx="100" cy="95" r="5.5" fill="#4f46e5"/>
+        <rect x="30" y="115" width="140" height="75" rx="6" fill="#2d3748" stroke="#4a5568" stroke-width="1.5"/>
+        <rect x="88" y="115" width="24" height="75" fill="#818cf8" opacity=".65"/>
+        <rect x="30" y="148" width="140" height="16" fill="#818cf8" opacity=".65"/>
+      </svg>
+      <div class="slide-text">
+        <h1>Primește Cadouri Live</h1>
+        <p>Transmite EN DIRECT pentru a începe să primești Cadouri de la spectatorii tăi și să obții venituri prin conținutul tău.</p>
+        <p>Conturile eligibile trebuie să fie în regulă, să respecte <strong>Normele Comunității</strong>, să accepte <strong>Termenii de Serviciu</strong>, <strong>Politica de Confidențialitate</strong> și <strong>Politica de Recompense</strong>.</p>
+      </div>
+    </div>
+    <div class="slide-bottom">
+      <button class="btn-accept">Acceptă</button>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot active"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /slider -->
+
+<script>
+/* ════════════════════════════════════════
+   SLIDER
+════════════════════════════════════════ */
+let current = 0;
+const total = 6;
+const slider = document.getElementById('slider');
+
+function goTo(index) {
+  current = Math.max(0, Math.min(total - 1, index));
+  slider.style.transform = `translateX(-${current * (100 / total)}%)`;
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('active', (i % total) === current);
+  });
+}
+
+let startX = 0;
+slider.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+slider.addEventListener('touchend', e => {
+  const diff = startX - e.changedTouches[0].clientX;
+  if (Math.abs(diff) > 40) goTo(current + (diff > 0 ? 1 : -1));
+});
+document.querySelectorAll('.dot').forEach((d, i) => {
+  d.addEventListener('click', () => goTo(i % total));
+});
+
+/* ════════════════════════════════════════
+   FALLING COINS (per-slide canvas)
+════════════════════════════════════════ */
+class FallingCoin {
+  constructor(w, h, color) {
+    this.w = w; this.h = h; this.color = color;
+    this.reset(true);
+  }
+  reset(init) {
+    // start from roughly where the gift box top is (top 55% of slide)
+    this.x = 0.3 * this.w + Math.random() * 0.4 * this.w;
+    this.y = init ? Math.random() * this.h * 0.5 : this.h * 0.48 + (Math.random() - 0.5) * 20;
+    this.r = 7 + Math.random() * 7;
+    this.vx = (Math.random() - 0.5) * 2.5;
+    this.vy = -(4 + Math.random() * 5);   // shoot upward
+    this.gravity = 0.18 + Math.random() * 0.1;
+    this.spin = (Math.random() - 0.5) * 0.18;
+    this.angle = Math.random() * Math.PI * 2;
+    this.opacity = 0.85 + Math.random() * 0.15;
+  }
+  update() {
+    this.vy += this.gravity;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.angle += this.spin;
+    if (this.y > this.h + 20) this.reset(false);
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    // perspective squish to simulate coin tumbling
+    const scaleY = Math.abs(Math.cos(this.angle * 2));
+    ctx.scale(1, Math.max(0.15, scaleY));
+    ctx.globalAlpha = this.opacity;
+    // coin body
+    const grad = ctx.createRadialGradient(-this.r*0.3, -this.r*0.3, this.r*0.1, 0, 0, this.r);
+    grad.addColorStop(0, '#FFE066');
+    grad.addColorStop(0.6, '#F9A825');
+    grad.addColorStop(1, '#E65100');
+    ctx.beginPath();
+    ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // $ sign
+    ctx.globalAlpha = this.opacity * 0.9;
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.round(this.r * 1.1)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 0);
+    ctx.restore();
+  }
+}
+
+function initCoinCanvas(canvas) {
+  const color = canvas.dataset.color;
+  const resize = () => {
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  const coins = Array.from({ length: 8 }, () =>
+    new FallingCoin(canvas.width, canvas.height, color)
+  );
+
+  // stagger start positions so they don't all appear at once
+  coins.forEach((c, i) => {
+    c.y = canvas.height * 0.48 - i * 40;
+    c.vy = -(3 + Math.random() * 4);
+  });
+
+  function loop() {
+    if (!document.contains(canvas)) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    coins.forEach(c => {
+      // keep canvas size in sync with element size
+      if (canvas.width !== canvas.offsetWidth) {
+        canvas.width  = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        coins.forEach(cc => { cc.w = canvas.width; cc.h = canvas.height; });
+      }
+      c.update();
+      c.draw(ctx);
+    });
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+document.querySelectorAll('.coin-canvas').forEach(initCoinCanvas);
+
+/* ════════════════════════════════════════
+   CONFETTI on button click
+════════════════════════════════════════ */
+const confettiCanvas = document.getElementById('confetti-canvas');
+confettiCanvas.width  = window.innerWidth;
+confettiCanvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  confettiCanvas.width  = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+});
+
+const CONFETTI_COLORS = [
+  '#e91e72','#1a73e8','#2db55d','#f9a825','#8b5cf6',
+  '#f97316','#ff4d6d','#00b4d8','#06d6a0','#ffbe0b',
+  '#fb5607','#8338ec','#3a86ff','#ff006e'
+];
+
+class ConfettiPiece {
+  constructor() { this.reset(); }
+  reset() {
+    this.x  = Math.random() * confettiCanvas.width;
+    this.y  = -20;
+    this.w  = 8 + Math.random() * 10;
+    this.h  = 4 + Math.random() * 6;
+    this.color = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+    this.vx = (Math.random() - 0.5) * 6;
+    this.vy = 3 + Math.random() * 5;
+    this.spin = (Math.random() - 0.5) * 0.3;
+    this.angle = Math.random() * Math.PI * 2;
+    this.gravity = 0.08;
+    this.opacity = 1;
+    this.shape = Math.random() < 0.4 ? 'circle' : Math.random() < 0.5 ? 'rect' : 'ribbon';
+  }
+  update() {
+    this.vy += this.gravity;
+    this.vx *= 0.99;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.angle += this.spin;
+    if (this.y > confettiCanvas.height + 20) this.opacity = 0;
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.opacity;
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    ctx.fillStyle = this.color;
+    if (this.shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(0, 0, this.w / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.shape === 'ribbon') {
+      ctx.fillRect(-this.w / 2, -this.h * 1.5, this.w * 0.3, this.h * 3);
+    } else {
+      ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+    }
+    ctx.restore();
+  }
+}
+
+let confettiPieces = [];
+let confettiActive = false;
+let confettiRaf;
+
+function spawnConfetti(count = 160) {
+  // burst from top centre + spread
+  confettiPieces = Array.from({ length: count }, () => {
+    const p = new ConfettiPiece();
+    // fan out from centre
+    p.x  = confettiCanvas.width  * (0.2 + Math.random() * 0.6);
+    p.y  = confettiCanvas.height * 0.1;
+    p.vy = -(6 + Math.random() * 10);
+    p.vx = (Math.random() - 0.5) * 14;
+    p.gravity = 0.25 + Math.random() * 0.15;
+    return p;
+  });
+  confettiActive = true;
+  if (confettiRaf) cancelAnimationFrame(confettiRaf);
+  animateConfetti();
+}
+
+function animateConfetti() {
+  const ctx = confettiCanvas.getContext('2d');
+  ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  confettiPieces.forEach(p => { p.update(); p.draw(ctx); });
+  confettiPieces = confettiPieces.filter(p => p.opacity > 0);
+  if (confettiPieces.length > 0) {
+    confettiRaf = requestAnimationFrame(animateConfetti);
+  } else {
+    confettiActive = false;
+    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+}
+
+document.querySelectorAll('.btn-accept').forEach(btn => {
+  btn.addEventListener('click', () => {
+    spawnConfetti(180);
+  });
+});
+</script>
+</body>
+</html>
